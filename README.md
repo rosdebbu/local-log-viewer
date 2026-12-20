@@ -6,7 +6,7 @@ virtualized scrolling** — so even a multi-hundred-megabyte log stays smooth.
 It's a **viewer** — no accounts, no uploads. Everything runs locally in your
 browser.
 
-🔗 **Repository:** <https://github.com/rosdebbu/local-log-viewer>
+🔗 **Live:** <https://rosdebbu.github.io/local-log-viewer/> · **Repository:** <https://github.com/rosdebbu/local-log-viewer>
 
 ![Zero dependencies](https://img.shields.io/badge/dependencies-none-success) ![No build step](https://img.shields.io/badge/build%20step-none-success) ![License](https://img.shields.io/badge/license-MIT-blue)
 
