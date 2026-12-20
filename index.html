@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" id="themeColor">
+<meta name="description" content="LogLens — a fast, zero-dependency log viewer. Drop a .log or text file to search it, filter by level, and scroll smoothly through huge files. Nothing is uploaded.">
+<link rel="canonical" href="https://log-viewer.us/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="File Viewer">
+<meta property="og:title" content="LogLens">
+<meta property="og:description" content="LogLens — a fast, zero-dependency log viewer. Drop a .log or text file to search it, filter by level, and scroll smoothly through huge files. Nothing is uploaded.">
+<meta property="og:url" content="https://log-viewer.us/">
+<meta property="og:image" content="https://log-viewer.us/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LogLens">
+<meta name="twitter:description" content="Drop a .log to read it in your browser — search, level filters and virtual scroll for huge files. Runs locally, nothing uploaded.">
+<meta name="twitter:image" content="https://log-viewer.us/og.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"LogLens","url":"https://log-viewer.us/","applicationCategory":"UtilityApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"LogLens — a fast, zero-dependency log and text viewer with search, log-level filtering, and virtualized scrolling for very large files — entirely in your browser."}</script>
+<title>LogLens</title>
+<!-- Privacy-friendly, cookieless analytics (self-hosted Plausible) -->
+<script defer data-domain="log-viewer.us" src="https://plausible.thompsonblack.us/js/script.outbound-links.file-downloads.tagged-events.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2226%22%20height%3D%2222%22%20rx%3D%223.5%22%20fill%3D%22%23334155%22%2F%3E%3Cpath%20d%3D%22M8.5%2012.5l4%203.5-4%203.5%22%20fill%3D%22none%22%20stroke%3D%22%234ade80%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cline%20x1%3D%2215.5%22%20y1%3D%2220%22%20x2%3D%2223%22%20y2%3D%2220%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<link rel="alternate icon" href="/favicon.ico" sizes="any">
+<link rel="manifest" href="/site.webmanifest">
+<style>
+  @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/JetBrainsMono-Bold.subset.woff2") format("woff2");unicode-range:U+0000-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}
+  @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/JetBrainsMono-ExtraBold.subset.woff2") format("woff2");unicode-range:U+0000-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026}
+  .doc-title,.empty-title,.drop-card{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.02em}
+  :root{
+    --bg:#ffffff; --surface:#ffffff; --header-bg:rgba(255,255,255,.9);
+    --text:#1f2328; --muted:#656d76; --border:#d0d7de; --border-soft:#e5e7eb;
+    --accent:#4f46e5; --accent-contrast:#ffffff;
+    --code-bg:#f6f8fa; --code-text:#1f2328; --hover:#f3f4f6;
+    --overlay:rgba(79,70,229,.10); --shadow:rgba(0,0,0,.12);
+    --hdr-h:56px;   /* measured at runtime; panes offset by this so the fixed header never covers them */
+    --hl-comment:#6e7781; --hl-keyword:#cf222e; --hl-tag:#116329; --hl-attr:#0550ae;
+    --hl-string:#0a3069; --hl-number:#0550ae; --hl-title:#8250df; --hl-built:#953800;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;padding:0;background:var(--bg)}
+  body{
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji";
+    -webkit-font-smoothing:antialiased; line-height:1.55;
+    min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
+    overflow-wrap:break-word;
+  }
+  body.viewing{height:100vh; height:100dvh; overflow:hidden}
+  .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--accent-contrast);padding:.5rem .75rem;border-radius:6px;z-index:100}
+  .skip:focus{left:.5rem;top:.5rem}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:30;
+    display:flex; align-items:center; gap:.5rem;
+    padding:.55rem .75rem; padding-top:calc(.55rem + env(safe-area-inset-top));
+    background:var(--header-bg); backdrop-filter:saturate(180%) blur(10px);
+    -webkit-backdrop-filter:saturate(180%) blur(10px);
+    border-bottom:1px solid var(--border-soft);
+  }
+  .brand-icon{flex:0 0 auto; width:24px; height:24px; display:block; border-radius:5px}
+  .doc-title{
+    flex:1 1 auto; min-width:0;
+    font-size:clamp(.9rem,3.3vw,1.1rem); font-weight:600; letter-spacing:-.01em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text);
+  }
+  .actions{flex:0 0 auto; display:flex; align-items:center; gap:.1rem}
+  .iconbtn{
+    display:inline-grid; place-items:center;
+    width:40px; height:40px; padding:0;
+    background:transparent; color:var(--text); border:0; border-radius:9px;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .iconbtn:hover{background:var(--hover)}
+  .iconbtn:active{transform:scale(.92)}
+  .iconbtn.active{color:var(--accent); background:var(--overlay)}
+  .iconbtn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .iconbtn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .iconbtn.iconbtn-gh svg{width:22px;height:22px;fill:currentColor;stroke:none}
+
+  /* Quick tooltips */
+  .tip{position:relative}
+  .tip::after{
+    content:attr(data-tip);
+    position:absolute; top:calc(100% + 7px); right:0;
+    background:var(--text); color:var(--bg); font-size:.72rem; font-weight:600; line-height:1.1;
+    white-space:nowrap; padding:.42em .6em; border-radius:6px;
+    opacity:0; pointer-events:none; box-shadow:0 6px 18px var(--shadow);
+    transition:opacity .1s ease .1s; z-index:70;
+  }
+  .tip:hover::after, .tip:focus-visible::after{opacity:1}
+  .tip-up::after{top:auto; bottom:calc(100% + 7px)}
+  .tip-l::after{right:auto; left:0}
+  @media (hover:none){ .tip::after{content:none} }
+
+  /* ---------- Log viewer: search + level filter + virtual scroll ---------- */
+  #dataView.log{ display:flex; flex-direction:column; overflow:hidden; padding:var(--hdr-h) 0 0 0 }
+  .log-bar{ flex:none; display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; padding:.5rem .8rem; border-bottom:1px solid var(--border); background:var(--surface) }
+  .log-search{ flex:1 1 12rem; min-width:8rem; font:inherit; font-size:.85rem; padding:.38rem .6rem; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text) }
+  .log-chips{ display:flex; gap:.35rem; flex-wrap:wrap }
+  .log-chip{ font:inherit; font-size:.72rem; font-weight:700; letter-spacing:.02em; cursor:pointer; padding:.26rem .55rem; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--muted); opacity:.5 }
+  .log-chip.on{ opacity:1 }
+  .log-chip.lvl-ERROR.on{ background:#dc2626; border-color:#dc2626; color:#fff }
+  .log-chip.lvl-WARN.on{ background:#d97706; border-color:#d97706; color:#fff }
+  .log-chip.lvl-INFO.on{ background:#2563eb; border-color:#2563eb; color:#fff }
+  .log-chip.lvl-DEBUG.on{ background:#6b7280; border-color:#6b7280; color:#fff }
+  .log-chip.lvl-OTHER.on{ background:#0d9488; border-color:#0d9488; color:#fff }
+  .log-count{ margin-left:auto; font-size:.78rem; color:var(--muted); white-space:nowrap }
+  .log-scroll{ flex:1 1 auto; overflow:auto; position:relative; background:var(--bg); -webkit-overflow-scrolling:touch }
+  .log-viewport{ position:relative; min-width:100% }
+  .log-rows{ position:absolute; top:0; left:0; right:0 }
+  .log-row{ height:20px; line-height:20px; display:flex; gap:.85rem; font:13px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:pre; padding:0 .8rem }
+  .log-ln{ flex:none; width:5ch; text-align:right; color:var(--muted); opacity:.55; user-select:none }
+  .log-tx{ flex:1 1 auto; white-space:pre; color:var(--text) }
+  .log-row.lvl-ERROR .log-tx{ color:#ef4444 }
+  .log-row.lvl-WARN  .log-tx{ color:#f59e0b }
+  .log-row.lvl-DEBUG .log-tx{ color:var(--muted) }
+  .log-tx mark{ background:#fde047; color:#111; border-radius:2px; padding:0 1px }
+
+  /* ---------- Hamburger flyout nav (shared across the viewer family) ---------- */
+  .nav-backdrop{position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.4); opacity:0; pointer-events:none; transition:opacity .2s ease}
+  body.nav-open .nav-backdrop{opacity:1; pointer-events:auto}
+  .nav-panel{
+    position:fixed; top:0; left:0; bottom:0; z-index:81; width:min(80vw,290px);
+    display:flex; flex-direction:column; gap:.1rem; overflow-y:auto;
+    padding:calc(.8rem + env(safe-area-inset-top)) .55rem calc(.8rem + env(safe-area-inset-bottom));
+    background:var(--surface); border-right:1px solid var(--border-soft); box-shadow:0 0 40px var(--shadow);
+    transform:translateX(-100%); visibility:hidden;
+    transition:transform .25s ease, visibility 0s .25s;
+  }
+  body.nav-open .nav-panel{transform:translateX(0); visibility:visible; transition:transform .25s ease}
+  .nav-head{font-weight:700; font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); padding:.4rem .8rem .55rem}
+  .nav-item{display:flex; align-items:center; gap:.7rem; padding:.62rem .8rem; border-radius:10px; color:var(--text); text-decoration:none; font-weight:550; font-size:.95rem}
+  .nav-item:hover{background:var(--hover)}
+  .nav-item.nav-active{background:var(--overlay); color:var(--accent)}
+  .nav-item .nav-ico{width:20px; height:20px; flex:0 0 auto; border-radius:4px}
+
+  /* Color swatch / picker */
+  .swatch-wrap{display:inline-flex}
+  .swatch{
+    width:40px; height:40px; padding:0; margin:0;
+    border:0; border-radius:9px; background:transparent; cursor:pointer;
+    -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent;
+  }
+  .swatch:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .swatch::-webkit-color-swatch-wrapper{padding:7px}
+  .swatch::-webkit-color-swatch{border:1px solid var(--border); border-radius:50%}
+  .swatch::-moz-color-swatch{border:1px solid var(--border); border-radius:50%}
+
+  /* ---------- Header while viewing: fixed, hides on scroll-down ---------- */
+  .hover-zone{display:none}
+  body.viewing .hover-zone{display:block; position:fixed; top:0; left:0; right:0; height:22px; z-index:35; cursor:pointer}
+  /* when the header is collapsed it shrinks to this thick, tappable line sitting over the content */
+  body.viewing.hdr-hidden .hover-zone::before{content:""; position:absolute; top:0; left:0; right:0; height:7px; background:var(--accent); box-shadow:0 1px 6px var(--shadow)}
+  body.viewing.hdr-hidden .hover-zone::after{content:""; position:absolute; top:1.5px; left:50%; transform:translateX(-50%); width:46px; height:4px; border-radius:2px; background:var(--accent-contrast); opacity:.7}
+  body.viewing .topbar{
+    position:fixed; top:0; left:0; right:0; z-index:36;
+    box-shadow:0 6px 22px var(--shadow);
+    transition:transform .28s ease, box-shadow .28s ease;
+  }
+  body.viewing.hdr-hidden .topbar{transform:translateY(-118%); box-shadow:none}
+
+  /* ---------- Main ---------- */
+  main{flex:1 1 auto; width:100%; display:flex; flex-direction:column; min-height:0}
+  .empty{
+    flex:1 1 auto; display:flex; align-items:center; justify-content:center;
+    text-align:center; padding:2rem 1.25rem; cursor:pointer; color:var(--muted);
+  }
+  .empty-inner{
+    max-width:30rem; display:flex; flex-direction:column; align-items:center; gap:.35rem;
+    border:2px dashed var(--border); border-radius:16px; padding:2.25rem 1.5rem; width:100%;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .empty:hover .empty-inner{border-color:var(--accent); background:var(--overlay)}
+  .empty svg{width:46px;height:46px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:.4rem}
+  .empty-title{margin:0;font-size:1.1rem;font-weight:650;color:var(--text)}
+  .empty-sub{margin:0;font-size:.9rem}
+
+  /* ---------- Rendered data plane (tree / table) ---------- */
+  .dataview{
+    flex:1 1 auto; min-height:0; overflow:auto; background:var(--bg);
+    -webkit-overflow-scrolling:touch;
+    padding:calc(1rem + var(--hdr-h)) 1.1rem 2.5rem;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:.85rem; line-height:1.5;
+  }
+  .tree, .tree ul{ list-style:none; margin:0; padding:0 }
+  .tree ul{ padding-left:1.05rem; margin-left:.35rem; border-left:1px solid var(--border-soft) }
+  .tree li{ white-space:nowrap }
+  .row{ display:inline }
+  .twist{ cursor:pointer; user-select:none; -webkit-user-select:none; display:inline-block; width:1.1em; text-align:center; color:var(--muted) }
+  .twist:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-radius:3px }
+  .leaf .twist{ visibility:hidden }
+  .k{ color:var(--hl-attr) }
+  .s{ color:var(--hl-string) }
+  .n{ color:var(--hl-number) }
+  .bool{ color:var(--hl-keyword) }
+  .nul{ color:var(--muted); font-style:italic }
+  .punc{ color:var(--muted) }
+  .count{ color:var(--muted); margin-left:.45em; font-size:.9em }
+  .more{ color:var(--muted); font-style:italic; padding-left:1.4rem }
+  li.collapsed > ul{ display:none }
+  li.collapsed > .row .ellip{ display:inline }
+  .ellip{ display:none; color:var(--muted) }
+
+  .tablewrap{ flex:1 1 auto; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch;
+    padding-top:var(--hdr-h); background:var(--bg) }
+  table.data{ border-collapse:collapse; width:max-content; min-width:100%;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.82rem }
+  table.data th, table.data td{ border:1px solid var(--border-soft); padding:.35em .65em; text-align:left; white-space:pre; vertical-align:top }
+  table.data thead th{ position:sticky; top:0; z-index:1; background:var(--code-bg); font-weight:650 }
+  table.data tbody tr:nth-child(2n) td{ background:var(--code-bg) }
+  table.data td.rownum, table.data th.rownum{ color:var(--muted); text-align:right; user-select:none; position:sticky; left:0; background:var(--code-bg) }
+
+  .parse-error{ color:var(--hl-keyword); padding:.5rem 0 }
+
+  /* ---------- Source plane (code view) ---------- */
+  .codewrap{
+    flex:1 1 auto; min-height:0; display:flex; overflow:auto;
+    background:var(--bg); -webkit-overflow-scrolling:touch;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","Courier New",monospace;
+    font-size:.84rem; line-height:1.55; tab-size:2; -moz-tab-size:2;
+  }
+  .gutter{
+    position:sticky; left:0; z-index:1; margin:0; flex:0 0 auto;
+    padding:calc(1rem + var(--hdr-h)) .7rem 2.5rem; text-align:right; white-space:pre; font:inherit;
+    color:var(--muted); background:var(--code-bg);
+    border-right:1px solid var(--border-soft);
+    user-select:none; -webkit-user-select:none; min-width:2.6em;
+  }
+  .code{margin:0; flex:1 1 auto; padding:calc(1rem + var(--hdr-h)) 1.15rem 2.5rem; white-space:pre; font:inherit; color:var(--code-text)}
+  .code code{font:inherit; background:none; padding:0; white-space:pre; display:block}
+  .hljs{color:var(--code-text); background:transparent}
+  .hljs-comment,.hljs-quote{color:var(--hl-comment); font-style:italic}
+  .hljs-keyword,.hljs-selector-tag,.hljs-doctag,.hljs-section,.hljs-meta .hljs-keyword{color:var(--hl-keyword)}
+  .hljs-name,.hljs-tag{color:var(--hl-tag)}
+  .hljs-attr,.hljs-attribute,.hljs-selector-class,.hljs-selector-id,.hljs-selector-pseudo,.hljs-selector-attr,.hljs-variable,.hljs-template-variable{color:var(--hl-attr)}
+  .hljs-string,.hljs-regexp,.hljs-addition,.hljs-meta .hljs-string{color:var(--hl-string)}
+  .hljs-number,.hljs-literal,.hljs-symbol,.hljs-bullet,.hljs-link{color:var(--hl-number)}
+  .hljs-title,.hljs-title.function_,.hljs-title.class_,.hljs-class .hljs-title{color:var(--hl-title); font-weight:600}
+  .hljs-built_in,.hljs-type,.hljs-params,.hljs-meta{color:var(--hl-built)}
+  .hljs-deletion{color:var(--hl-keyword)}
+  .hljs-emphasis{font-style:italic}
+  .hljs-strong{font-weight:700}
+
+  /* ---------- Footer ---------- */
+  .footer{
+    position:relative;
+    border-top:1px solid var(--border-soft);
+    padding:.85rem 2.6rem; padding-bottom:calc(.85rem + env(safe-area-inset-bottom));
+    text-align:center; color:var(--muted); font-size:.8rem; line-height:1.5;
+  }
+  .footer p{margin:0}
+  .footer a{color:var(--muted); text-decoration:underline; text-underline-offset:2px}
+  .footer a:hover{color:var(--accent)}
+  .footer-close{
+    position:absolute; top:50%; right:.4rem; transform:translateY(-50%);
+    display:inline-grid; place-items:center; width:32px; height:32px; padding:0;
+    background:transparent; color:var(--muted); border:0; border-radius:8px; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; transition:background .15s ease, color .15s ease;
+  }
+  .footer-close:hover{background:var(--hover); color:var(--text)}
+  .footer-close:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .footer-close svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+
+  /* ---------- Drop overlay (full-screen) ---------- */
+  .drop-overlay{
+    position:fixed; inset:0; z-index:50; display:none; padding:12px;
+    background:var(--overlay); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+  }
+  .drop-overlay.show{display:flex}
+  .drop-card{
+    flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem;
+    border:3px dashed var(--accent); border-radius:20px;
+    background:var(--surface); color:var(--accent); font-size:1.5rem; font-weight:650;
+    box-shadow:0 20px 50px var(--shadow); pointer-events:none;
+  }
+  .drop-card svg{width:72px;height:72px;stroke:var(--accent);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:calc(1.25rem + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(1rem);
+    background:var(--text); color:var(--bg); padding:.6rem 1rem; border-radius:10px;
+    font-size:.85rem; font-weight:550; box-shadow:0 8px 24px var(--shadow);
+    opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease; z-index:60;
+    max-width:90vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* ---------- Family router offer card (§6.10) ---------- */
+  /* Spec ships 44/45; this shell's nav backdrop/panel sit at 80/81, so the pair is raised together (§6.10). */
+  .route-backdrop{ position:fixed; inset:0; background:var(--shadow); z-index:84 }
+  .route-card{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:85;
+    background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:16px;
+    box-shadow:0 12px 40px var(--shadow); padding:1.1rem 1.25rem; width:min(92vw,26rem) }
+    .route-card p { margin: 0; overflow-wrap: anywhere; }
+  .route-sub{ color:var(--muted); font-size:.85rem; margin-top:.35rem }
+  .route-actions{ display:flex; gap:.5rem; justify-content:flex-end; margin-top:.9rem }
+  .route-actions button{ border-radius:9px; padding:.55rem .9rem; font:inherit; cursor:pointer }
+  .route-go{ background:var(--accent); color:var(--accent-contrast); border:1px solid var(--accent) }
+  .route-dismiss{ background:transparent; color:var(--text); border:1px solid var(--border) }
+
+  @media (min-width:640px){ .topbar{padding-left:1rem; padding-right:1rem} .codewrap{font-size:.86rem} }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="hover-zone" id="hoverZone" aria-hidden="true"></div>
+
+<header class="topbar">
+  <button id="btnMenu" class="iconbtn tip tip-l" type="button" data-tip="Menu" aria-label="Open navigation menu" aria-expanded="false" aria-controls="navPanel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+  </button>
+  <img id="brandIcon" class="brand-icon" alt="" aria-hidden="true">
+  <span class="doc-title" id="docTitle">LogLens</span>
+  <nav class="actions" aria-label="Actions">
+    <button id="btnView" class="iconbtn tip" type="button" hidden data-tip="View source" aria-label="View source">
+      <svg id="viewIconCode" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+      <svg id="viewIconTree" viewBox="0 0 24 24" aria-hidden="true" hidden><line x1="3" y1="6" x2="7" y2="6"></line><line x1="3" y1="12" x2="7" y2="12"></line><line x1="3" y1="18" x2="7" y2="18"></line><line x1="11" y1="6" x2="21" y2="6"></line><line x1="11" y1="12" x2="21" y2="12"></line><line x1="11" y1="18" x2="21" y2="18"></line></svg>
+    </button>
+    <button id="btnFormat" class="iconbtn tip" type="button" hidden data-tip="Format / beautify" aria-label="Format source" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"></path><path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"></path></svg>
+    </button>
+    <button id="btnCopy" class="iconbtn tip" type="button" data-tip="Copy source" aria-label="Copy source">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    </button>
+    <button id="btnClear" class="iconbtn tip" type="button" data-tip="Clear" aria-label="Clear the view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>
+    </button>
+    <button id="themeToggle" class="iconbtn tip" type="button" data-tip="Light / dark" aria-label="Switch theme" aria-pressed="false">
+      <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+      <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
+    </button>
+    <span class="swatch-wrap tip" data-tip="Background color">
+      <input id="bgPicker" class="swatch" type="color" value="#ffffff" aria-label="Pick background color">
+    </span>
+    <a id="ghLink" class="iconbtn iconbtn-gh tip" href="https://github.com/rosdebbu/local-log-viewer" target="_blank" rel="noopener noreferrer" data-tip="View source on GitHub" aria-label="View source on GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+    </a>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="empty" class="empty" role="button" tabindex="0" aria-label="Open a file">
+    <div class="empty-inner">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+      <p class="empty-title">Drop a log to read it</p>
+      <p class="empty-sub">Drag &amp; drop anywhere or tap to open. Accepts .log, .txt, .out, .err, .trace and other plain-text logs.</p>
+    </div>
+  </section>
+  <div id="dataView" class="dataview" hidden></div>
+  <div id="codeView" class="codewrap" hidden>
+    <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+    <pre class="code" id="code"><code id="codeInner" class="hljs"></code></pre>
+  </div>
+</main>
+
+<footer class="footer" id="footer">
+  <p>&copy; <span id="footer-year">2026</span> LogLens | Maintained by <a href="https://github.com/rosdebbu" target="_blank" rel="noopener">Debjit Das (rosdebbu)</a> &middot; Based on work by <a href="https://michalferber.dev/" target="_blank" rel="noopener">Michal Ferber</a>.</p>
+  <button id="btnHideFooter" class="footer-close tip tip-up" type="button" data-tip="Hide footer" aria-label="Hide footer">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+  </button>
+</footer>
+<script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>
+
+<div id="navBackdrop" class="nav-backdrop" aria-hidden="true"></div>
+<aside id="navPanel" class="nav-panel" aria-label="Site navigation">
+  <div class="nav-head">Viewers</div>
+  <nav>
+    <a class="nav-item" href="https://file-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%82%EF%B8%8F%3C/text%3E%3C/svg%3E" alt="" aria-hidden="true">Home</a>
+    <a class="nav-item" href="https://audio-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctitle%3Efile_type_audio%3C%2Ftitle%3E%3Cpath%20d%3D%22M17.229%2C4a.9.9%2C0%2C0%2C0-.569.232l-7.6%2C6.32a1.158%2C1.158%2C0%2C0%2C1-.955.328H3.208A1.2%2C1.2%2C0%2C0%2C0%2C2%2C12.088v7.826A1.2%2C1.2%2C0%2C0%2C0%2C3.208%2C21.12H8.1a1.158%2C1.158%2C0%2C0%2C1%2C.955.328l7.6%2C6.32c.521.433%2C1.081.224%2C1.081-.289V4.522A.494.494%2C0%2C0%2C0%2C17.229%2C4ZM27%2C6.3%2C25.209%2C8.093a14.708%2C14.708%2C0%2C0%2C1%2C0%2C15.844l1.785%2C1.776A17.19%2C17.19%2C0%2C0%2C0%2C27%2C6.3Zm-4.333%2C4.323L20.905%2C12.4a6.035%2C6.035%2C0%2C0%2C1%2C0%2C7.237l1.756%2C1.756a8.554%2C8.554%2C0%2C0%2C0%2C.01-10.769Z%22%20style%3D%22fill%3A%2300007f%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Audio</a>
+    <a class="nav-item" href="https://cert-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M16%203l11%204v8.5c0%207-4.7%2011.9-11%2014-6.3-2.1-11-7-11-14V7l11-4z%22%20fill%3D%22%230369a1%22%2F%3E%3Cpath%20d%3D%22M10.5%2016.2l3.7%203.6L22%2011.8%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Cert</a>
+    <a class="nav-item" href="https://data-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctitle%3Efile_type_db%3C%2Ftitle%3E%3Cpath%20d%3D%22M8.562%2C15.256A21.159%2C21.159%2C0%2C0%2C0%2C16%2C16.449a21.159%2C21.159%2C0%2C0%2C0%2C7.438-1.194c1.864-.727%2C2.525-1.535%2C2.525-2V9.7a10.357%2C10.357%2C0%2C0%2C1-2.084%2C1.076A22.293%2C22.293%2C0%2C0%2C1%2C16%2C12.078a22.36%2C22.36%2C0%2C0%2C1-7.879-1.3A10.28%2C10.28%2C0%2C0%2C1%2C6.037%2C9.7v3.55C6.037%2C13.724%2C6.7%2C14.528%2C8.562%2C15.256Z%22%20style%3D%22fill%3A%23c4c7ce%22%2F%3E%3Cpath%20d%3D%22M8.562%2C21.961a15.611%2C15.611%2C0%2C0%2C0%2C2.6.741A24.9%2C24.9%2C0%2C0%2C0%2C16%2C23.155a24.9%2C24.9%2C0%2C0%2C0%2C4.838-.452%2C15.614%2C15.614%2C0%2C0%2C0%2C2.6-.741c1.864-.727%2C2.525-1.535%2C2.525-2v-3.39a10.706%2C10.706%2C0%2C0%2C1-1.692.825A23.49%2C23.49%2C0%2C0%2C1%2C16%2C18.74a23.49%2C23.49%2C0%2C0%2C1-8.271-1.348%2C10.829%2C10.829%2C0%2C0%2C1-1.692-.825V19.96C6.037%2C20.426%2C6.7%2C21.231%2C8.562%2C21.961Z%22%20style%3D%22fill%3A%23c4c7ce%22%2F%3E%3Cpath%20d%3D%22M16%2C30c5.5%2C0%2C9.963-1.744%2C9.963-3.894V23.269a10.5%2C10.5%2C0%2C0%2C1-1.535.762l-.157.063A23.487%2C23.487%2C0%2C0%2C1%2C16%2C25.445a23.422%2C23.422%2C0%2C0%2C1-8.271-1.351c-.054-.02-.106-.043-.157-.063a10.5%2C10.5%2C0%2C0%2C1-1.535-.762v2.837C6.037%2C28.256%2C10.5%2C30%2C16%2C30Z%22%20style%3D%22fill%3A%23c4c7ce%22%2F%3E%3Cellipse%20cx%3D%2216%22%20cy%3D%225.894%22%20rx%3D%229.963%22%20ry%3D%223.894%22%20style%3D%22fill%3A%23c4c7ce%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Data</a>
+    <a class="nav-item" href="https://docx-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xmlns%3Axlink%3D%22http%3A%2F%2Fwww.w3.org%2F1999%2Fxlink%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%224.494%22%20y1%3D%22-1712.086%22%20x2%3D%2213.832%22%20y2%3D%22-1695.914%22%20gradientTransform%3D%22translate%280%201720%29%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232368c4%22%2F%3E%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22%231a5dbe%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231146ac%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ctitle%3Efile_type_word%3C%2Ftitle%3E%3Cpath%20d%3D%22M28.806%2C3H9.705A1.192%2C1.192%2C0%2C0%2C0%2C8.512%2C4.191h0V9.5l11.069%2C3.25L30%2C9.5V4.191A1.192%2C1.192%2C0%2C0%2C0%2C28.806%2C3Z%22%20style%3D%22fill%3A%2341a5ee%22%2F%3E%3Cpath%20d%3D%22M30%2C9.5H8.512V16l11.069%2C1.95L30%2C16Z%22%20style%3D%22fill%3A%232b7cd3%22%2F%3E%3Cpath%20d%3D%22M8.512%2C16v6.5L18.93%2C23.8%2C30%2C22.5V16Z%22%20style%3D%22fill%3A%23185abd%22%2F%3E%3Cpath%20d%3D%22M9.705%2C29h19.1A1.192%2C1.192%2C0%2C0%2C0%2C30%2C27.809h0V22.5H8.512v5.309A1.192%2C1.192%2C0%2C0%2C0%2C9.705%2C29Z%22%20style%3D%22fill%3A%23103f91%22%2F%3E%3Cpath%20d%3D%22M16.434%2C8.2H8.512V24.45h7.922a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V9.391A1.2%2C1.2%2C0%2C0%2C0%2C16.434%2C8.2Z%22%20style%3D%22opacity%3A0.10000000149011612%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.783%2C8.85H8.512V25.1h7.271a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.783%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.783%2C8.85H8.512V23.8h7.271a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.783%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.132%2C8.85H8.512V23.8h6.62a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.132%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M3.194%2C8.85H15.132a1.193%2C1.193%2C0%2C0%2C1%2C1.194%2C1.191V21.959a1.193%2C1.193%2C0%2C0%2C1-1.194%2C1.191H3.194A1.192%2C1.192%2C0%2C0%2C1%2C2%2C21.959V10.041A1.192%2C1.192%2C0%2C0%2C1%2C3.194%2C8.85Z%22%20style%3D%22fill%3Aurl%28%23a%29%22%2F%3E%3Cpath%20d%3D%22M6.9%2C17.988c.023.184.039.344.046.481h.028c.01-.13.032-.287.065-.47s.062-.338.089-.465l1.255-5.407h1.624l1.3%2C5.326a7.761%2C7.761%2C0%2C0%2C1%2C.162%2C1h.022a7.6%2C7.6%2C0%2C0%2C1%2C.135-.975l1.039-5.358h1.477l-1.824%2C7.748H10.591L9.354%2C14.742q-.054-.222-.122-.578t-.084-.52H9.127q-.021.189-.084.561c-.042.249-.075.432-.1.552L7.78%2C19.871H6.024L4.19%2C12.127h1.5l1.131%2C5.418A4.469%2C4.469%2C0%2C0%2C1%2C6.9%2C17.988Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">DOCX</a>
+    <a class="nav-item" href="https://eml-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctitle%3Efile_type_outlook%3C%2Ftitle%3E%3Cpath%20d%3D%22M19.484%2C7.937v5.477L21.4%2C14.619a.489.489%2C0%2C0%2C0%2C.21%2C0l8.238-5.554a1.174%2C1.174%2C0%2C0%2C0-.959-1.128Z%22%20style%3D%22fill%3A%230072c6%22%2F%3E%3Cpath%20d%3D%22M19.484%2C15.457l1.747%2C1.2a.522.522%2C0%2C0%2C0%2C.543%2C0c-.3.181%2C8.073-5.378%2C8.073-5.378V21.345a1.408%2C1.408%2C0%2C0%2C1-1.49%2C1.555H19.483V15.457Z%22%20style%3D%22fill%3A%230072c6%22%2F%3E%3Cpath%20d%3D%22M10.44%2C12.932a1.609%2C1.609%2C0%2C0%2C0-1.42.838%2C4.131%2C4.131%2C0%2C0%2C0-.526%2C2.218A4.05%2C4.05%2C0%2C0%2C0%2C9.02%2C18.2a1.6%2C1.6%2C0%2C0%2C0%2C2.771.022%2C4.014%2C4.014%2C0%2C0%2C0%2C.515-2.2%2C4.369%2C4.369%2C0%2C0%2C0-.5-2.281A1.536%2C1.536%2C0%2C0%2C0%2C10.44%2C12.932Z%22%20style%3D%22fill%3A%230072c6%22%2F%3E%3Cpath%20d%3D%22M2.153%2C5.155V26.582L18.453%2C30V2ZM13.061%2C19.491a3.231%2C3.231%2C0%2C0%2C1-2.7%2C1.361%2C3.19%2C3.19%2C0%2C0%2C1-2.64-1.318A5.459%2C5.459%2C0%2C0%2C1%2C6.706%2C16.1a5.868%2C5.868%2C0%2C0%2C1%2C1.036-3.616A3.267%2C3.267%2C0%2C0%2C1%2C10.486%2C11.1a3.116%2C3.116%2C0%2C0%2C1%2C2.61%2C1.321%2C5.639%2C5.639%2C0%2C0%2C1%2C1%2C3.484A5.763%2C5.763%2C0%2C0%2C1%2C13.061%2C19.491Z%22%20style%3D%22fill%3A%230072c6%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">EML</a>
+    <a class="nav-item" href="https://epub-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%2386b918%22%20d%3D%22M16%2024.8%207.2%2016%2016%207.2l2.93%202.93L13.07%2016%2016%2018.93l8.8-8.8-7.67-7.66a1.6%201.6%200%200%200-2.26%200l-12.4%2012.4a1.6%201.6%200%200%200%200%202.26l12.4%2012.4a1.6%201.6%200%200%200%202.26%200l12.4-12.4a1.6%201.6%200%200%200%200-2.26l-1.8-1.8z%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">ePUB</a>
+    <a class="nav-item" href="https://html-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctitle%3Efile_type_html%3C%2Ftitle%3E%3Cpolygon%20points%3D%225.902%2027.201%203.655%202%2028.345%202%2026.095%2027.197%2015.985%2030%205.902%2027.201%22%20style%3D%22fill%3A%23e44f26%22%2F%3E%3Cpolygon%20points%3D%2216%2027.858%2024.17%2025.593%2026.092%204.061%2016%204.061%2016%2027.858%22%20style%3D%22fill%3A%23f1662a%22%2F%3E%3Cpolygon%20points%3D%2216%2013.407%2011.91%2013.407%2011.628%2010.242%2016%2010.242%2016%207.151%2015.989%207.151%208.25%207.151%208.324%207.981%209.083%2016.498%2016%2016.498%2016%2013.407%22%20style%3D%22fill%3A%23ebebeb%22%2F%3E%3Cpolygon%20points%3D%2216%2021.434%2015.986%2021.438%2012.544%2020.509%2012.324%2018.044%2010.651%2018.044%209.221%2018.044%209.654%2022.896%2015.986%2024.654%2016%2024.65%2016%2021.434%22%20style%3D%22fill%3A%23ebebeb%22%2F%3E%3Cpolygon%20points%3D%2215.989%2013.407%2015.989%2016.498%2019.795%2016.498%2019.437%2020.507%2015.989%2021.437%2015.989%2024.653%2022.326%2022.896%2022.372%2022.374%2023.098%2014.237%2023.174%2013.407%2022.341%2013.407%2015.989%2013.407%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpolygon%20points%3D%2215.989%207.151%2015.989%209.071%2015.989%2010.235%2015.989%2010.242%2023.445%2010.242%2023.445%2010.242%2023.455%2010.242%2023.517%209.548%2023.658%207.981%2023.732%207.151%2015.989%207.151%22%20style%3D%22fill%3A%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">HTML</a>
+    <a class="nav-item" href="https://image-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%223%22%20y%3D%225.5%22%20width%3D%2226%22%20height%3D%2221%22%20rx%3D%223.5%22%20fill%3D%22%234f46e5%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2212%22%20r%3D%222.7%22%20fill%3D%22%23fbbf24%22%2F%3E%3Cpath%20d%3D%22M5%2024l6.2-7.6%204.3%204.7L20%2013l7%2011z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Image</a>
+    <a class="nav-item nav-active" aria-current="page" href="https://log-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2226%22%20height%3D%2222%22%20rx%3D%223.5%22%20fill%3D%22%23334155%22%2F%3E%3Cpath%20d%3D%22M8.5%2012.5l4%203.5-4%203.5%22%20fill%3D%22none%22%20stroke%3D%22%234ade80%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cline%20x1%3D%2215.5%22%20y1%3D%2220%22%20x2%3D%2223%22%20y2%3D%2220%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Log</a>
+    <a class="nav-item" href="https://markdown-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%222.5%22%20y%3D%227.955%22%20width%3D%2227%22%20height%3D%2216.091%22%20style%3D%22fill%3Anone%3Bstroke%3A%23755838%22%2F%3E%3Cpolygon%20points%3D%225.909%2020.636%205.909%2011.364%208.636%2011.364%2011.364%2014.773%2014.091%2011.364%2016.818%2011.364%2016.818%2020.636%2014.091%2020.636%2014.091%2015.318%2011.364%2018.727%208.636%2015.318%208.636%2020.636%205.909%2020.636%22%20style%3D%22fill%3A%23755838%22%2F%3E%3Cpolygon%20points%3D%2222.955%2020.636%2018.864%2016.136%2021.591%2016.136%2021.591%2011.364%2024.318%2011.364%2024.318%2016.136%2027.045%2016.136%2022.955%2020.636%22%20style%3D%22fill%3A%23755838%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Markdown</a>
+    <a class="nav-item" href="https://pdf-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M24.1%2C2.072h0l5.564%2C5.8V29.928H8.879V30H29.735V7.945L24.1%2C2.072%22%20style%3D%22fill%3A%23909090%22%2F%3E%3Cpath%20d%3D%22M24.031%2C2H8.808V29.928H29.664V7.873L24.03%2C2%22%20style%3D%22fill%3A%23f4f4f4%22%2F%3E%3Cpath%20d%3D%22M8.655%2C3.5H2.265v6.827h20.1V3.5H8.655%22%20style%3D%22fill%3A%237a7b7c%22%2F%3E%3Cpath%20d%3D%22M22.472%2C10.211H2.395V3.379H22.472v6.832%22%20style%3D%22fill%3A%23dd2025%22%2F%3E%3Cpath%20d%3D%22M9.052%2C4.534h-.03l-.207%2C0H7.745v4.8H8.773V7.715L9%2C7.728a2.042%2C2.042%2C0%2C0%2C0%2C.647-.117%2C1.427%2C1.427%2C0%2C0%2C0%2C.493-.291%2C1.224%2C1.224%2C0%2C0%2C0%2C.335-.454%2C2.13%2C2.13%2C0%2C0%2C0%2C.105-.908%2C2.237%2C2.237%2C0%2C0%2C0-.114-.644%2C1.173%2C1.173%2C0%2C0%2C0-.687-.65A2.149%2C2.149%2C0%2C0%2C0%2C9.37%2C4.56a2.232%2C2.232%2C0%2C0%2C0-.319-.026M8.862%2C6.828l-.089%2C0V5.348h.193a.57.57%2C0%2C0%2C1%2C.459.181.92.92%2C0%2C0%2C1%2C.183.558c0%2C.246%2C0%2C.469-.222.626a.942.942%2C0%2C0%2C1-.524.114%22%20style%3D%22fill%3A%23464648%22%2F%3E%3Cpath%20d%3D%22M12.533%2C4.521c-.111%2C0-.219.008-.295.011L12%2C4.538h-.78v4.8h.918a2.677%2C2.677%2C0%2C0%2C0%2C1.028-.175%2C1.71%2C1.71%2C0%2C0%2C0%2C.68-.491%2C1.939%2C1.939%2C0%2C0%2C0%2C.373-.749%2C3.728%2C3.728%2C0%2C0%2C0%2C.114-.949%2C4.416%2C4.416%2C0%2C0%2C0-.087-1.127%2C1.777%2C1.777%2C0%2C0%2C0-.4-.733%2C1.63%2C1.63%2C0%2C0%2C0-.535-.4%2C2.413%2C2.413%2C0%2C0%2C0-.549-.178%2C1.282%2C1.282%2C0%2C0%2C0-.228-.017m-.182%2C3.937-.1%2C0V5.392h.013a1.062%2C1.062%2C0%2C0%2C1%2C.6.107%2C1.2%2C1.2%2C0%2C0%2C1%2C.324.4%2C1.3%2C1.3%2C0%2C0%2C1%2C.142.526c.009.22%2C0%2C.4%2C0%2C.549a2.926%2C2.926%2C0%2C0%2C1-.033.513%2C1.756%2C1.756%2C0%2C0%2C1-.169.5%2C1.13%2C1.13%2C0%2C0%2C1-.363.36.673.673%2C0%2C0%2C1-.416.106%22%20style%3D%22fill%3A%23464648%22%2F%3E%3Cpath%20d%3D%22M17.43%2C4.538H15v4.8h1.028V7.434h1.3V6.542h-1.3V5.43h1.4V4.538%22%20style%3D%22fill%3A%23464648%22%2F%3E%3Cpath%20d%3D%22M21.781%2C20.255s3.188-.578%2C3.188.511S22.994%2C21.412%2C21.781%2C20.255Zm-2.357.083a7.543%2C7.543%2C0%2C0%2C0-1.473.489l.4-.9c.4-.9.815-2.127.815-2.127a14.216%2C14.216%2C0%2C0%2C0%2C1.658%2C2.252%2C13.033%2C13.033%2C0%2C0%2C0-1.4.288Zm-1.262-6.5c0-.949.307-1.208.546-1.208s.508.115.517.939a10.787%2C10.787%2C0%2C0%2C1-.517%2C2.434A4.426%2C4.426%2C0%2C0%2C1%2C18.161%2C13.841ZM13.513%2C24.354c-.978-.585%2C2.051-2.386%2C2.6-2.444C16.11%2C21.911%2C14.537%2C24.966%2C13.513%2C24.354ZM25.9%2C20.895c-.01-.1-.1-1.207-2.07-1.16a14.228%2C14.228%2C0%2C0%2C0-2.453.173%2C12.542%2C12.542%2C0%2C0%2C1-2.012-2.655%2C11.76%2C11.76%2C0%2C0%2C0%2C.623-3.1c-.029-1.2-.316-1.888-1.236-1.878s-1.054.815-.933%2C2.013a9.309%2C9.309%2C0%2C0%2C0%2C.665%2C2.338s-.425%2C1.323-.987%2C2.639-.946%2C2.006-.946%2C2.006a9.622%2C9.622%2C0%2C0%2C0-2.725%2C1.4c-.824.767-1.159%2C1.356-.725%2C1.945.374.508%2C1.683.623%2C2.853-.91a22.549%2C22.549%2C0%2C0%2C0%2C1.7-2.492s1.784-.489%2C2.339-.623%2C1.226-.24%2C1.226-.24%2C1.629%2C1.639%2C3.2%2C1.581%2C1.495-.939%2C1.485-1.035%22%20style%3D%22fill%3A%23dd2025%22%2F%3E%3Cpath%20d%3D%22M23.954%2C2.077V7.95h5.633L23.954%2C2.077Z%22%20style%3D%22fill%3A%23909090%22%2F%3E%3Cpath%20d%3D%22M24.031%2C2V7.873h5.633L24.031%2C2Z%22%20style%3D%22fill%3A%23f4f4f4%22%2F%3E%3Cpath%20d%3D%22M8.975%2C4.457h-.03l-.207%2C0H7.668v4.8H8.7V7.639l.228.013a2.042%2C2.042%2C0%2C0%2C0%2C.647-.117%2C1.428%2C1.428%2C0%2C0%2C0%2C.493-.291A1.224%2C1.224%2C0%2C0%2C0%2C10.4%2C6.79a2.13%2C2.13%2C0%2C0%2C0%2C.105-.908%2C2.237%2C2.237%2C0%2C0%2C0-.114-.644%2C1.173%2C1.173%2C0%2C0%2C0-.687-.65%2C2.149%2C2.149%2C0%2C0%2C0-.411-.105%2C2.232%2C2.232%2C0%2C0%2C0-.319-.026M8.785%2C6.751l-.089%2C0V5.271H8.89a.57.57%2C0%2C0%2C1%2C.459.181.92.92%2C0%2C0%2C1%2C.183.558c0%2C.246%2C0%2C.469-.222.626a.942.942%2C0%2C0%2C1-.524.114%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M12.456%2C4.444c-.111%2C0-.219.008-.295.011l-.235.006h-.78v4.8h.918a2.677%2C2.677%2C0%2C0%2C0%2C1.028-.175%2C1.71%2C1.71%2C0%2C0%2C0%2C.68-.491%2C1.939%2C1.939%2C0%2C0%2C0%2C.373-.749%2C3.728%2C3.728%2C0%2C0%2C0%2C.114-.949%2C4.416%2C4.416%2C0%2C0%2C0-.087-1.127%2C1.777%2C1.777%2C0%2C0%2C0-.4-.733%2C1.63%2C1.63%2C0%2C0%2C0-.535-.4%2C2.413%2C2.413%2C0%2C0%2C0-.549-.178%2C1.282%2C1.282%2C0%2C0%2C0-.228-.017m-.182%2C3.937-.1%2C0V5.315h.013a1.062%2C1.062%2C0%2C0%2C1%2C.6.107%2C1.2%2C1.2%2C0%2C0%2C1%2C.324.4%2C1.3%2C1.3%2C0%2C0%2C1%2C.142.526c.009.22%2C0%2C.4%2C0%2C.549a2.926%2C2.926%2C0%2C0%2C1-.033.513%2C1.756%2C1.756%2C0%2C0%2C1-.169.5%2C1.13%2C1.13%2C0%2C0%2C1-.363.36.673.673%2C0%2C0%2C1-.416.106%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M17.353%2C4.461h-2.43v4.8h1.028V7.357h1.3V6.465h-1.3V5.353h1.4V4.461%22%20style%3D%22fill%3A%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">PDF</a>
+    <a class="nav-item" href="https://pptx-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xmlns%3Axlink%3D%22http%3A%2F%2Fwww.w3.org%2F1999%2Fxlink%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%224.494%22%20y1%3D%22-1748.086%22%20x2%3D%2213.832%22%20y2%3D%22-1731.914%22%20gradientTransform%3D%22translate%280%201756%29%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ca4c28%22%2F%3E%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22%23c5401e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23b62f14%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ctitle%3Efile_type_powerpoint%3C%2Ftitle%3E%3Cpath%20d%3D%22M18.93%2C17.3%2C16.977%2C3h-.146A12.9%2C12.9%2C0%2C0%2C0%2C3.953%2C15.854V16Z%22%20style%3D%22fill%3A%23ed6c47%22%2F%3E%3Cpath%20d%3D%22M17.123%2C3h-.146V16l6.511%2C2.6L30%2C16v-.146A12.9%2C12.9%2C0%2C0%2C0%2C17.123%2C3Z%22%20style%3D%22fill%3A%23ff8f6b%22%2F%3E%3Cpath%20d%3D%22M30%2C16v.143A12.905%2C12.905%2C0%2C0%2C1%2C17.12%2C29h-.287A12.907%2C12.907%2C0%2C0%2C1%2C3.953%2C16.143V16Z%22%20style%3D%22fill%3A%23d35230%22%2F%3E%3Cpath%20d%3D%22M17.628%2C9.389V23.26a1.2%2C1.2%2C0%2C0%2C1-.742%2C1.1%2C1.16%2C1.16%2C0%2C0%2C1-.45.091H7.027c-.182-.208-.358-.429-.521-.65a12.735%2C12.735%2C0%2C0%2C1-2.553-7.657v-.286A12.705%2C12.705%2C0%2C0%2C1%2C6.05%2C8.85c.143-.221.293-.442.456-.65h9.93A1.2%2C1.2%2C0%2C0%2C1%2C17.628%2C9.389Z%22%20style%3D%22opacity%3A0.10000000149011612%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M16.977%2C10.04V23.911a1.15%2C1.15%2C0%2C0%2C1-.091.448%2C1.2%2C1.2%2C0%2C0%2C1-1.1.741H7.62q-.309-.314-.593-.65c-.182-.208-.358-.429-.521-.65a12.735%2C12.735%2C0%2C0%2C1-2.553-7.657v-.286A12.705%2C12.705%2C0%2C0%2C1%2C6.05%2C8.85h9.735A1.2%2C1.2%2C0%2C0%2C1%2C16.977%2C10.04Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M16.977%2C10.04V22.611A1.2%2C1.2%2C0%2C0%2C1%2C15.785%2C23.8H6.506a12.735%2C12.735%2C0%2C0%2C1-2.553-7.657v-.286A12.705%2C12.705%2C0%2C0%2C1%2C6.05%2C8.85h9.735A1.2%2C1.2%2C0%2C0%2C1%2C16.977%2C10.04Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M16.326%2C10.04V22.611A1.2%2C1.2%2C0%2C0%2C1%2C15.134%2C23.8H6.506a12.735%2C12.735%2C0%2C0%2C1-2.553-7.657v-.286A12.705%2C12.705%2C0%2C0%2C1%2C6.05%2C8.85h9.084A1.2%2C1.2%2C0%2C0%2C1%2C16.326%2C10.04Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M3.194%2C8.85H15.132a1.193%2C1.193%2C0%2C0%2C1%2C1.194%2C1.191V21.959a1.193%2C1.193%2C0%2C0%2C1-1.194%2C1.191H3.194A1.192%2C1.192%2C0%2C0%2C1%2C2%2C21.959V10.041A1.192%2C1.192%2C0%2C0%2C1%2C3.194%2C8.85Z%22%20style%3D%22fill%3Aurl%28%23a%29%22%2F%3E%3Cpath%20d%3D%22M9.293%2C12.028a3.287%2C3.287%2C0%2C0%2C1%2C2.174.636%2C2.27%2C2.27%2C0%2C0%2C1%2C.756%2C1.841%2C2.555%2C2.555%2C0%2C0%2C1-.373%2C1.376%2C2.49%2C2.49%2C0%2C0%2C1-1.059.935A3.607%2C3.607%2C0%2C0%2C1%2C9.2%2C17.15H7.687v2.8H6.141V12.028ZM7.686%2C15.94H9.017a1.735%2C1.735%2C0%2C0%2C0%2C1.177-.351%2C1.3%2C1.3%2C0%2C0%2C0%2C.4-1.025q0-1.309-1.525-1.31H7.686V15.94Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">PPTX</a>
+    <a class="nav-item" href="https://pub-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctitle%3Efile_type_publisher%3C%2Ftitle%3E%3Cpath%20d%3D%22M16.484%2C2.475h1.868V8.136h2.214c.088-1.123-.418-2.906%2C1-3.366%2C1.956-.23%2C3.941-.022%2C5.91-.1.777.069%2C1.771-.189%2C2.356.475A4.665%2C4.665%2C0%2C0%2C1%2C30%2C6.561c-.009%2C4.3-.016%2C8.6%2C0%2C12.893a5.5%2C5.5%2C0%2C0%2C1-.2%2C1.711%2C10.365%2C10.365%2C0%2C0%2C1-2.96.186%2C35.2%2C35.2%2C0%2C0%2C1-.1%2C4.312c-.267.736-1.142.7-1.78.72-2.2.006-4.407-.009-6.612%2C0v3.145H16.405c-4.8-.871-9.6-1.673-14.4-2.516Q2%2C16%2C2%2C4.994C6.827%2C4.154%2C11.659%2C3.327%2C16.484%2C2.475Z%22%20style%3D%22fill%3A%23077467%22%2F%3E%3Cpath%20d%3D%22M22.089%2C5.714c2.312-.2%2C4.64-.044%2C6.958-.094V20.089h-2.2c-.006-3.781.009-7.559-.006-11.339C25.36%2C7.58%2C23.376%2C7.092%2C22.089%2C5.714Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M18.352%2C9.08h7.235V25.436H18.352q0-.944%2C0-1.887H23.7c0-.418%2C0-.84%2C0-1.258H18.352c0-.525%2C0-1.047%2C0-1.573H23.7c0-.418%2C0-.84%2C0-1.258H18.352c0-.525%2C0-1.047%2C0-1.573H23.7c0-.418%2C0-.84%2C0-1.258H18.352c0-.525%2C0-1.047%2C0-1.573H23.7v-4.4H18.352C18.349%2C10.127%2C18.349%2C9.605%2C18.352%2C9.08Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M7.029%2C10.8c1.714.053%2C3.8-.692%2C5.218.594%2C1.349%2C1.651.988%2C4.665-1.022%2C5.649a4.566%2C4.566%2C0%2C0%2C1-2.306.286c0%2C1.233-.006%2C2.466%2C0%2C3.7-.635-.063-1.271-.126-1.9-.2C7.045%2C17.491%2C7.016%2C14.147%2C7.029%2C10.8Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M8.916%2C12.49c.623-.035%2C1.4-.148%2C1.818.453a2.315%2C2.315%2C0%2C0%2C1%2C.028%2C2.051c-.365.645-1.17.582-1.8.654C8.9%2C14.6%2C8.91%2C13.543%2C8.916%2C12.49Z%22%20style%3D%22fill%3A%23077467%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">PUB</a>
+    <a class="nav-item" href="https://sheets-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xmlns%3Axlink%3D%22http%3A%2F%2Fwww.w3.org%2F1999%2Fxlink%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%224.494%22%20y1%3D%22-2092.086%22%20x2%3D%2213.832%22%20y2%3D%22-2075.914%22%20gradientTransform%3D%22translate%280%202100%29%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2318884f%22%2F%3E%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22%23117e43%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b6631%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ctitle%3Efile_type_excel%3C%2Ftitle%3E%3Cpath%20d%3D%22M19.581%2C15.35%2C8.512%2C13.4V27.809A1.192%2C1.192%2C0%2C0%2C0%2C9.705%2C29h19.1A1.192%2C1.192%2C0%2C0%2C0%2C30%2C27.809h0V22.5Z%22%20style%3D%22fill%3A%23185c37%22%2F%3E%3Cpath%20d%3D%22M19.581%2C3H9.705A1.192%2C1.192%2C0%2C0%2C0%2C8.512%2C4.191h0V9.5L19.581%2C16l5.861%2C1.95L30%2C16V9.5Z%22%20style%3D%22fill%3A%2321a366%22%2F%3E%3Cpath%20d%3D%22M8.512%2C9.5H19.581V16H8.512Z%22%20style%3D%22fill%3A%23107c41%22%2F%3E%3Cpath%20d%3D%22M16.434%2C8.2H8.512V24.45h7.922a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V9.391A1.2%2C1.2%2C0%2C0%2C0%2C16.434%2C8.2Z%22%20style%3D%22opacity%3A0.10000000149011612%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.783%2C8.85H8.512V25.1h7.271a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.783%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.783%2C8.85H8.512V23.8h7.271a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.783%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M15.132%2C8.85H8.512V23.8h6.62a1.2%2C1.2%2C0%2C0%2C0%2C1.194-1.191V10.041A1.2%2C1.2%2C0%2C0%2C0%2C15.132%2C8.85Z%22%20style%3D%22opacity%3A0.20000000298023224%3Bisolation%3Aisolate%22%2F%3E%3Cpath%20d%3D%22M3.194%2C8.85H15.132a1.193%2C1.193%2C0%2C0%2C1%2C1.194%2C1.191V21.959a1.193%2C1.193%2C0%2C0%2C1-1.194%2C1.191H3.194A1.192%2C1.192%2C0%2C0%2C1%2C2%2C21.959V10.041A1.192%2C1.192%2C0%2C0%2C1%2C3.194%2C8.85Z%22%20style%3D%22fill%3Aurl%28%23a%29%22%2F%3E%3Cpath%20d%3D%22M5.7%2C19.873l2.511-3.884-2.3-3.862H7.758L9.013%2C14.6c.116.234.2.408.238.524h.017c.082-.188.169-.369.26-.546l1.342-2.447h1.7l-2.359%2C3.84%2C2.419%2C3.905H10.821l-1.45-2.711A2.355%2C2.355%2C0%2C0%2C1%2C9.2%2C16.8H9.176a1.688%2C1.688%2C0%2C0%2C1-.168.351L7.515%2C19.873Z%22%20style%3D%22fill%3A%23fff%22%2F%3E%3Cpath%20d%3D%22M28.806%2C3H19.581V9.5H30V4.191A1.192%2C1.192%2C0%2C0%2C0%2C28.806%2C3Z%22%20style%3D%22fill%3A%2333c481%22%2F%3E%3Cpath%20d%3D%22M19.581%2C16H30v6.5H19.581Z%22%20style%3D%22fill%3A%23107c41%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Sheets</a>
+    <a class="nav-item" href="https://video-viewer.us/"><img class="nav-ico" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%2226%22%20height%3D%2220%22%20rx%3D%224%22%20fill%3D%22%238b5cf6%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%229%22%20width%3D%223%22%20height%3D%223%22%20rx%3D%221%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%2214.5%22%20width%3D%223%22%20height%3D%223%22%20rx%3D%221%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%2220%22%20width%3D%223%22%20height%3D%223%22%20rx%3D%221%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M14%2011.5v9l8.5-4.5z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true">Video</a>
+  </nav>
+</aside>
+
+<div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-card">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+    <span>Drop to view</span>
+  </div>
+</div>
+
+<!-- Family router offer card (§6.10) -->
+<div class="route-backdrop" id="routeBackdrop" hidden></div>
+<div class="route-card" id="routeCard" role="alertdialog" aria-modal="true" aria-labelledby="routeMsg" aria-describedby="routeSub" hidden>
+  <p id="routeMsg"></p>
+  <p class="route-sub" id="routeSub" aria-live="polite">Your file stays on this device — nothing is uploaded.</p>
+  <div class="route-actions">
+    <button type="button" class="route-go" id="routeGo"></button>
+    <button type="button" class="route-dismiss" id="routeDismiss">Not now</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input id="fileInput" type="file" accept=".log,.txt,.out,.err,.trace,.syslog" hidden>
+
+<script src="/app.js"></script>
+</body>
+</html>

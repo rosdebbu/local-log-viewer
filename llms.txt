@@ -1,0 +1,13 @@
+# LogLens
+
+> A fast, zero-dependency log viewer. Drop a .log or text file to read it with search, level filtering (ERROR/WARN/INFO…) and smooth virtualized scrolling — even for huge files. Nothing uploaded.
+
+The viewer is a static site (`index.html`, `app.js`, and bundled fonts) with no build step and no runtime dependencies. Files never leave the visitor's device — no uploads, no accounts, no server-side processing.
+
+## Links
+
+- [GitHub](https://github.com/rosdebbu/local-log-viewer): Source code (Debjit Das / rosdebbu)
+- [Original viewer](https://log-viewer.us/): Upstream Log Viewer
+- [File Viewer family hub](https://file-viewer.us/): All viewers in the family
+- [Privacy Policy](https://file-viewer.us/privacy.html)
+- [Terms of Use](https://file-viewer.us/terms.html)

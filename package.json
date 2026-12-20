@@ -1,0 +1,17 @@
+{
+  "name": "loglens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LogLens — a fast, zero-dependency static log viewer (no build step). This package.json exists only for the CI harness tooling.",
+  "scripts": {
+    "test": "node test/harness.mjs",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  },
+  "type": "module"
+}

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://log-viewer.us/sitemap-index.xml
